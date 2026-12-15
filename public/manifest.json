@@ -1,1 +1,30 @@
-{"name":"Kitty Bites","short_name":"Kitty Bites","start_url":"/","display":"standalone","background_color":"#fff8f2","theme_color":"#f8c8dc","icons":[{"src":"/kitty.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+  "name": "Kitty Bites",
+  "short_name": "Kitty Bites",
+  "description": "Personal nutrition, South Indian meal planning, and wellness PWA.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8f2",
+  "theme_color": "#f8c8dc",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/kitty.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
