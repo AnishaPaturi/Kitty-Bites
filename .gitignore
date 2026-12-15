@@ -5,3 +5,14 @@ dist/
 .env.*
 !.env.example
 *.log
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.ipa
+*.xcarchive
+android/.gradle/
+android/local.properties
+android/**/build/
+ios/App/Pods/
+ios/App/DerivedData/

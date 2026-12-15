@@ -1,18 +1,34 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { NUTRIENT_META } from './data/foodCatalogue.js';
-import { formatAuthError, isSupabaseConfigured, supabase, supabaseUrl } from './lib/supabase.js';
-import { purgeAccountOfflineCache } from './lib/offlineStore.js';
+import {
+  completeAuthFromCallback,
+  formatAuthError,
+  getAuthRedirectUrl,
+  isSupabaseConfigured,
+  supabase,
+  supabaseUrl
+} from './lib/supabase.js';
+import { purgeAccountOfflineCache, removeOutboxMutation } from './lib/offlineStore.js';
 import {
   DEFAULT_PROFILE,
   INITIAL_WORKSPACE,
+  TABLE_TO_STATE_KEY,
   flushOfflineOutbox,
   hydrateWorkspace,
-  mutateRecord
+  mutateRecord,
+  subscribeWorkspaceRealtime
 } from './lib/syncEngine.js';
 import { scaleNutrition, summarizeLogsNutrition } from './lib/nutrition.js';
 import { buildInAppReminders } from './lib/notifications.js';
 import { buildAdaptiveRemainingPlan } from './lib/plannerEngine.js';
 import { formatDateKey } from './lib/dateUtils.js';
+import { parseDeepLink } from './widgets/deepLinks.js';
+import { buildWidgetSnapshot } from './widgets/widgetDataEngine.js';
+import {
+  clearWidgetSnapshot,
+  initializeNativeAppShell,
+  publishWidgetSnapshot
+} from './widgets/widgetBridge.js';
 
 const FoodLogModal = lazy(() => import('./components/FoodLogModal.jsx'));
 const DiaryAndReports = lazy(() => import('./components/DiaryAndReports.jsx'));
@@ -43,6 +59,12 @@ export default function App() {
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [modal, setModal] = useState(null);
   const [showMicros, setShowMicros] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [pendingRoute, setPendingRoute] = useState(null);
+  const [requestedDiarySubtab, setRequestedDiarySubtab] = useState(null);
+  const [pendingConsumePlan, setPendingConsumePlan] = useState(null);
+  const dateRef = useRef(date);
+  dateRef.current = date;
 
   const accountKey = session?.user?.id || 'preview';
 
@@ -55,10 +77,11 @@ export default function App() {
     });
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession((prev) => {
-        // Strict account isolation: reset workspace immediately when switching accounts
+        // Strict account isolation: reset workspace and clear widget cache when switching accounts
         if (prev?.user?.id && nextSession?.user?.id !== prev.user.id) {
           setWorkspace(INITIAL_WORKSPACE);
           setHydrated(false);
+          clearWidgetSnapshot(buildWidgetSnapshot({ isAuthenticated: false, online }));
         }
         return nextSession || null;
       });
@@ -67,14 +90,82 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // Native shell lifecycle, deep-link routing, and midnight rollover
+  useEffect(() => {
+    const handleIncomingUrl = async (rawUrl) => {
+      const route = parseDeepLink(rawUrl, todayStr());
+      if (!route) return;
+      if (route.type === 'auth_callback') {
+        const { error } = await completeAuthFromCallback(route);
+        if (error) setNotice(formatAuthError(error));
+        if (route.authType === 'recovery') setAuthScreen('Reset password');
+        return;
+      }
+      setPendingRoute(route);
+    };
+
+    const cleanup = initializeNativeAppShell({
+      onDeepLink: handleIncomingUrl,
+      onNetworkChange: (isConnected) => {
+        setOnline(isConnected);
+        if (!isConnected) setSyncStatus('offline');
+      },
+      onDateRollover: (newDateStr) => {
+        setDate(newDateStr);
+      },
+      onAppResume: async () => {
+        if (session?.user?.id) {
+          const out = await flushOfflineOutbox(accountKey, session.user.id);
+          setPendingCount(out.pendingCount);
+          setConflicts(out.conflicts);
+          const fresh = await hydrateWorkspace(accountKey, session.user.id);
+          setWorkspace(fresh.workspace);
+          setLastSyncedAt(new Date().toISOString());
+        }
+      }
+    });
+    return cleanup;
+  }, [accountKey, session?.user?.id]);
+
+  // Execute pending deep-link navigation once authenticated, hydrated, and onboarded
+  useEffect(() => {
+    if (!pendingRoute) return;
+    if (isSupabaseConfigured && (!session || !hydrated)) return;
+    if (!isSupabaseConfigured && !previewMode) return;
+    if (!workspace.profile.onboarded) return;
+
+    const route = pendingRoute;
+    setPendingRoute(null);
+
+    if (route.date) setDate(route.date);
+    if (route.page) setPage(route.page);
+    if (route.page === 'Diary') {
+      setRequestedDiarySubtab(route.subtab || 'diary');
+    }
+    if (route.type === 'open_log_modal') {
+      setModal({ slot: route.mealSlot || 'Breakfast' });
+    } else if (route.type === 'consume_plan' && route.consumePlanId) {
+      const targetPlan = workspace.mealPlans.find((p) => p.id === route.consumePlanId);
+      if (targetPlan) {
+        setPendingConsumePlan(targetPlan);
+      } else {
+        setNotice('Planned meal was not found or already removed.');
+      }
+    }
+  }, [pendingRoute, session, hydrated, previewMode, workspace.profile.onboarded, workspace.mealPlans]);
+
   // Hydrate workspace & flush pending offline mutations
   useEffect(() => {
     if (isSupabaseConfigured && !session) {
       setWorkspace(INITIAL_WORKSPACE);
       setHydrated(false);
+      clearWidgetSnapshot(buildWidgetSnapshot({ isAuthenticated: false, online }));
       return;
     }
-    if (!isSupabaseConfigured && !previewMode) return;
+    if (!isSupabaseConfigured && !previewMode) {
+      clearWidgetSnapshot(buildWidgetSnapshot({ isAuthenticated: false, online }));
+      return;
+    }
 
     let active = true;
     setHydrated(false);
@@ -89,16 +180,48 @@ export default function App() {
         setConflicts(res.conflicts);
         if (res.conflicts.length) setSyncStatus('conflict');
         else if (res.pendingCount > 0) setSyncStatus(navigator.onLine ? 'pending' : 'offline');
-        else setSyncStatus(fromCache && !navigator.onLine ? 'offline' : 'synced');
+        else {
+          setSyncStatus(fromCache && !navigator.onLine ? 'offline' : 'synced');
+          if (!fromCache) setLastSyncedAt(new Date().toISOString());
+        }
       } else {
         setSyncStatus('local');
       }
     });
 
+    const unsubRealtime = session?.user?.id
+      ? subscribeWorkspaceRealtime(session.user.id, async () => {
+          const fresh = await hydrateWorkspace(accountKey, session.user.id);
+          if (active) {
+            setWorkspace(fresh.workspace);
+            setLastSyncedAt(new Date().toISOString());
+          }
+        })
+      : () => {};
+
     return () => {
       active = false;
+      unsubRealtime();
     };
   }, [accountKey, session?.user?.id, previewMode]);
+
+  // Publish sanitized snapshot to native home-screen widgets after every meaningful state change
+  useEffect(() => {
+    if (isSupabaseConfigured && (!session || !hydrated)) return;
+    if (!isSupabaseConfigured && !previewMode) return;
+
+    const snap = buildWidgetSnapshot({
+      accountKey,
+      isAuthenticated: Boolean(session?.user?.id),
+      isLocalPreview: Boolean(!isSupabaseConfigured && previewMode),
+      workspace,
+      syncStatus,
+      online,
+      lastSyncedAt,
+      now: new Date()
+    });
+    publishWidgetSnapshot(snap);
+  }, [accountKey, session?.user?.id, previewMode, hydrated, workspace, syncStatus, online, lastSyncedAt, date]);
 
   // Online / offline reconnection & cross-device focus refresh
   useEffect(() => {
@@ -131,6 +254,23 @@ export default function App() {
 
   function applySyncOutcome(res) {
     setPendingCount(res.pendingCount || 0);
+    if (res.syncedRecords?.length) {
+      setWorkspace((prev) => {
+        let next = { ...prev };
+        for (const { table, record } of res.syncedRecords) {
+          if (!record) continue;
+          if (table === 'user_profiles') {
+            next.profile = { ...next.profile, ...record };
+          } else {
+            const key = TABLE_TO_STATE_KEY[table];
+            if (key && Array.isArray(next[key])) {
+              next[key] = next[key].map((item) => (item.id === record.id ? record : item));
+            }
+          }
+        }
+        return next;
+      });
+    }
     if (res.conflicts?.length) {
       setConflicts(res.conflicts);
       setSyncStatus('conflict');
@@ -138,6 +278,7 @@ export default function App() {
       setSyncStatus(online ? 'pending' : 'offline');
     } else {
       setSyncStatus(res.status === 'local' ? 'local' : 'synced');
+      if (res.status === 'synced') setLastSyncedAt(new Date().toISOString());
     }
   }
 
@@ -148,7 +289,8 @@ export default function App() {
       accountKey,
       userId: session?.user?.id,
       table: 'user_profiles',
-      op: 'upsert',
+      op: nextProfile.version != null && session?.user?.id ? 'update' : 'upsert',
+      expectedVersion: nextProfile.version ?? null,
       onConflict: 'user_id',
       record: { ...nextProfile, user_id: session?.user?.id },
       updatedWorkspace: updated
@@ -262,7 +404,7 @@ export default function App() {
 
   async function markPlanConsumed(plan) {
     // Duplicate-log prevention
-    if (workspace.foodLogs.some((l) => l.planned_meal_id === plan.id)) {
+    if (plan.status === 'consumed' || workspace.foodLogs.some((l) => l.planned_meal_id === plan.id)) {
       setNotice('Already logged from this planned meal.');
       return;
     }
@@ -292,8 +434,28 @@ export default function App() {
         version: 1
       };
     });
-    await saveFoodLogs(logs);
-    await saveRecord('meal_plans', 'mealPlans', { ...plan, status: 'consumed', consumed_at: new Date().toISOString() }, 'user_id,plan_date,meal_slot');
+
+    const consumedPlan = { ...plan, status: 'consumed', consumed_at: new Date().toISOString() };
+    const updated = {
+      ...workspace,
+      foodLogs: [...logs, ...workspace.foodLogs],
+      mealPlans: workspace.mealPlans.map((p) => (p.id === plan.id ? consumedPlan : p))
+    };
+    setWorkspace(updated);
+
+    const res = await mutateRecord({
+      accountKey,
+      userId: session?.user?.id,
+      table: 'meal_plans',
+      op: session?.user?.id ? 'consume_plan' : 'upsert',
+      expectedVersion: plan.version ?? null,
+      record: session?.user?.id
+        ? { planId: plan.id, expectedVersion: plan.version ?? null, foodLogs: logs }
+        : consumedPlan,
+      updatedWorkspace: updated
+    });
+    applySyncOutcome(res);
+    setNotice(`Logged ${plan.meal_slot} from your meal plan ♡`);
   }
 
   async function logSavedMeal(sm, targetDate) {
@@ -355,9 +517,9 @@ export default function App() {
     try {
       let res;
       if (authScreen === 'Sign-up') {
-        res = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+        res = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: getAuthRedirectUrl() } });
       } else if (authScreen === 'Forgot password') {
-        res = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+        res = await supabase.auth.resetPasswordForEmail(email, { redirectTo: getAuthRedirectUrl() });
       } else if (authScreen === 'Reset password') {
         res = await supabase.auth.updateUser({ password });
       } else {
@@ -380,15 +542,18 @@ export default function App() {
   }
 
   async function handleSignOut() {
+    await clearWidgetSnapshot(buildWidgetSnapshot({ isAuthenticated: false, online }));
     await purgeAccountOfflineCache(accountKey);
     if (supabase) await supabase.auth.signOut();
     else setPreviewMode(false);
     setWorkspace(INITIAL_WORKSPACE);
+    setPendingConsumePlan(null);
     setAuthScreen('Login');
   }
 
   async function handleWipeAllData() {
     const uid = session?.user?.id;
+    await clearWidgetSnapshot(buildWidgetSnapshot({ isAuthenticated: false, online }));
     await purgeAccountOfflineCache(accountKey);
     if (supabase && uid) {
       const tables = [
@@ -590,9 +755,15 @@ export default function App() {
                 <button
                   className="compact"
                   onClick={async () => {
-                    // Keep local by updating version to server's version
-                    const patched = { ...c.mutation.record, version: c.serverRecord?.version || 1 };
-                    await saveRecord(c.mutation.table, 'foodLogs', patched);
+                    await removeOutboxMutation(accountKey, c.mutation.mutationId);
+                    const stateKey = TABLE_TO_STATE_KEY[c.mutation.table];
+                    if (c.mutation.table === 'user_profiles') {
+                      const patched = { ...c.mutation.record, version: c.serverRecord?.version || 1 };
+                      await saveProfile(patched);
+                    } else if (stateKey) {
+                      const patched = { ...c.mutation.record, version: c.serverRecord?.version || 1 };
+                      await saveRecord(c.mutation.table, stateKey, patched);
+                    }
                     setConflicts((list) => list.filter((_, i) => i !== idx));
                   }}
                 >
@@ -601,9 +772,10 @@ export default function App() {
                 <button
                   className="secondary compact"
                   onClick={async () => {
+                    await removeOutboxMutation(accountKey, c.mutation.mutationId);
                     const fresh = await hydrateWorkspace(accountKey, session?.user?.id);
                     setWorkspace(fresh.workspace);
-                    setConflicts([]);
+                    setConflicts((list) => list.filter((_, i) => i !== idx));
                     setSyncStatus('synced');
                   }}
                 >
@@ -779,6 +951,26 @@ export default function App() {
           </>
         )}
 
+        {pendingConsumePlan && (
+          <article className="pink-card">
+            <small>WIDGET ACTION CONFIRMATION ♡</small>
+            <h3>Mark {pendingConsumePlan.meal_slot} as eaten?</h3>
+            <p>{(pendingConsumePlan.items || []).map((i) => `${i.quantity ?? i.grams} ${i.unit || 'g'} ${i.name}`).join(' · ')}</p>
+            <div className="actions">
+              <button
+                onClick={async () => {
+                  const target = pendingConsumePlan;
+                  setPendingConsumePlan(null);
+                  await markPlanConsumed(target);
+                }}
+              >
+                ✓ Confirm & log to Diary
+              </button>
+              <button className="secondary" onClick={() => setPendingConsumePlan(null)}>Cancel</button>
+            </div>
+          </article>
+        )}
+
         <Suspense fallback={<article>Loading view… ♡</article>}>
         {page === 'Diary' && (
           <DiaryAndReports
@@ -786,6 +978,7 @@ export default function App() {
             todayStr={todayStr()}
             onChangeDate={setDate}
             workspace={workspace}
+            requestedSubtab={requestedDiarySubtab}
             onOpenLogModal={(slot, log = null) => setModal(log || { slot })}
             onDeleteLog={(log) => deleteRecord('food_logs', 'foodLogs', log)}
             onSaveSavedMeal={(sm) => {
@@ -872,7 +1065,7 @@ export default function App() {
             onResetPassword={async () => {
               if (!supabase || !session?.user?.email) return;
               const { error } = await supabase.auth.resetPasswordForEmail(session.user.email, {
-                redirectTo: window.location.origin
+                redirectTo: getAuthRedirectUrl()
               });
               setNotice(error ? error.message : 'Password reset email sent.');
             }}

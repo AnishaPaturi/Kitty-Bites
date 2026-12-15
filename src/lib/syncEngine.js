@@ -39,9 +39,29 @@ export const DEFAULT_PROFILE = {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
     quiet_hours: { start: '22:30', end: '07:00' },
     reminders: { meals: false, water: false, sleep: false, habits: false },
-    ai_consent: false
+    ai_consent: false,
+    hide_widget_nutrition: false
   },
   version: 1
+};
+
+export const TABLE_TO_STATE_KEY = {
+  user_profiles: 'profile',
+  user_custom_foods: 'customFoods',
+  user_recipes: 'recipes',
+  saved_meals: 'savedMeals',
+  food_logs: 'foodLogs',
+  meal_plans: 'mealPlans',
+  assistant_messages: 'assistantMessages',
+  weight_logs: 'weightLogs',
+  exercise_logs: 'exerciseLogs',
+  workout_templates: 'workoutTemplates',
+  water_logs: 'waterLogs',
+  sleep_logs: 'sleepLogs',
+  habits: 'habits',
+  habit_completions: 'habitCompletions',
+  coaching_requests: 'coachingRequests',
+  connected_devices: 'connectedDevices'
 };
 
 export const INITIAL_WORKSPACE = {
@@ -183,14 +203,46 @@ export async function hydrateWorkspace(accountKey, userId) {
     if (profErr && /relation .* does not exist/i.test(profErr.message || '')) {
       // V2 SQL schema hasn't been executed on this Supabase instance yet; read legacy diet_state safely
       const { data: legacy } = await supabase.from('diet_state').select('data').eq('user_id', userId).maybeSingle();
+      const ld = legacy?.data || {};
+      const legacyPlans = (ld.plans || []).map((p, idx) => ({
+        id: p.id || `legacy-plan-${p.date}-${p.slot}-${idx}`,
+        plan_date: p.date,
+        meal_slot: p.slot,
+        day_mode: 'home',
+        items: p.items || [],
+        status: 'planned',
+        version: 1
+      }));
+      const legacyLogs = (ld.logs || []).map((l, idx) => ({
+        id: l.id || `legacy-log-${idx}`,
+        log_date: l.date,
+        meal_slot: l.slot || 'Breakfast',
+        food_source: 'manual',
+        food_name: l.name,
+        quantity: Number(l.grams || 100),
+        unit: 'g',
+        grams_equivalent: Number(l.grams || 100),
+        nutrition_snapshot: l.nutrition || {},
+        coverage_status: l.nutrition?.kcal != null ? 'partial' : 'unknown',
+        version: 1
+      }));
       return {
         workspace: {
           ...INITIAL_WORKSPACE,
           ...(cached || {}),
+          foodLogs: legacyLogs.length ? legacyLogs : (cached?.foodLogs || []),
+          mealPlans: legacyPlans.length ? legacyPlans : (cached?.mealPlans || []),
           profile: {
             ...DEFAULT_PROFILE,
-            preferred_name: legacy?.data?.name || cached?.profile?.preferred_name || '',
-            onboarded: Boolean(legacy?.data?.onboarded || cached?.profile?.onboarded)
+            ...(cached?.profile || {}),
+            preferred_name: ld.name || cached?.profile?.preferred_name || '',
+            onboarded: Boolean(ld.onboarded || cached?.profile?.onboarded),
+            cuisines: ld.cuisine ? [ld.cuisine] : (cached?.profile?.cuisines || DEFAULT_PROFILE.cuisines),
+            liked_foods: ld.liked ? parseCsvList(ld.liked) : (cached?.profile?.liked_foods || DEFAULT_PROFILE.liked_foods),
+            avoid_foods: ld.avoid ? parseCsvList(ld.avoid) : (cached?.profile?.avoid_foods || DEFAULT_PROFILE.avoid_foods),
+            allergies: ld.allergies ? parseCsvList(ld.allergies) : (cached?.profile?.allergies || DEFAULT_PROFILE.allergies),
+            kitchen_ingredients: ld.ingredients ? parseCsvList(ld.ingredients) : (cached?.profile?.kitchen_ingredients || DEFAULT_PROFILE.kitchen_ingredients),
+            goals: ld.goals ? { ...DEFAULT_PROFILE.goals, ...ld.goals } : (cached?.profile?.goals || DEFAULT_PROFILE.goals)
           }
         },
         fromCache: false,
@@ -282,12 +334,13 @@ export async function hydrateWorkspace(accountKey, userId) {
 export async function flushOfflineOutbox(accountKey, userId) {
   if (!supabase || !userId || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     const pending = await getOutboxMutations(accountKey);
-    return { synced: 0, conflicts: [], pendingCount: pending.length };
+    return { synced: 0, conflicts: [], syncedRecords: [], pendingCount: pending.length };
   }
 
   const queue = await getOutboxMutations(accountKey);
   let synced = 0;
   const conflicts = [];
+  const syncedRecords = [];
 
   for (const m of queue) {
     try {
@@ -313,32 +366,86 @@ export async function flushOfflineOutbox(accountKey, userId) {
         continue;
       }
 
-      if (m.op === 'update' && m.expectedVersion != null && m.table !== 'user_profiles') {
-        // Optimistic concurrency check so concurrent edits on two devices are detected, not silently overwritten
-        const { data: updated, error } = await supabase
-          .from(m.table)
-          .update(payload)
-          .eq('id', payload.id)
-          .eq('user_id', userId)
-          .eq('version', m.expectedVersion)
-          .select();
-        if (error) throw error;
-        if (!updated || updated.length === 0) {
-          const { data: serverRow } = await supabase.from(m.table).select('*').eq('id', payload.id).maybeSingle();
+      if (m.op === 'consume_plan') {
+        const { planId, expectedVersion, foodLogs } = payload;
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc('kb_mark_plan_consumed', {
+          p_plan_id: planId,
+          p_expected_version: expectedVersion ?? null,
+          p_food_logs: foodLogs || []
+        });
+        if (!rpcErr && rpcRes) {
+          if (rpcRes.status === 'conflict') {
+            const { data: serverRow } = await supabase.from('meal_plans').select('*').eq('id', planId).maybeSingle();
+            conflicts.push({ mutation: m, serverRecord: serverRow });
+            continue;
+          }
+          await removeOutboxMutation(accountKey, m.mutationId);
+          synced += 1;
+          continue;
+        }
+        if (rpcErr && !/function .* does not exist/i.test(rpcErr.message || '')) {
+          throw rpcErr;
+        }
+        // Fallback when 005 RPC is not yet deployed: idempotent food_logs + version-checked meal_plans update
+        for (const fl of foodLogs || []) {
+          const { error: flErr } = await supabase
+            .from('food_logs')
+            .upsert({ ...fl, user_id: userId }, { onConflict: 'user_id,idempotency_key', ignoreDuplicates: true });
+          if (flErr) throw flErr;
+        }
+        let planQuery = supabase
+          .from('meal_plans')
+          .update({ status: 'consumed', consumed_at: new Date().toISOString() })
+          .eq('id', planId)
+          .eq('user_id', userId);
+        if (expectedVersion != null) planQuery = planQuery.eq('version', expectedVersion);
+        const { data: updatedPlan, error: pErr } = await planQuery.select();
+        if (pErr) throw pErr;
+        if (expectedVersion != null && (!updatedPlan || updatedPlan.length === 0)) {
+          const { data: serverRow } = await supabase.from('meal_plans').select('*').eq('id', planId).maybeSingle();
           conflicts.push({ mutation: m, serverRecord: serverRow });
           continue;
         }
+        if (updatedPlan?.[0]) syncedRecords.push({ table: 'meal_plans', record: updatedPlan[0] });
         await removeOutboxMutation(accountKey, m.mutationId);
         synced += 1;
         continue;
+      }
+
+      if (m.op === 'update' && m.expectedVersion != null) {
+        // Optimistic concurrency check across versioned tables including user_profiles and meal_plans
+        const updatePayload = { ...payload };
+        delete updatePayload.version;
+        let query = supabase.from(m.table).update(updatePayload).eq('user_id', userId).eq('version', m.expectedVersion);
+        if (m.table !== 'user_profiles') {
+          query = query.eq('id', payload.id);
+        }
+        const { data: updated, error } = await query.select();
+        if (error) throw error;
+        if (!updated || updated.length === 0) {
+          let fetchQuery = supabase.from(m.table).select('*').eq('user_id', userId);
+          if (m.table !== 'user_profiles') fetchQuery = fetchQuery.eq('id', payload.id);
+          const { data: serverRow } = await fetchQuery.maybeSingle();
+          if (serverRow) {
+            conflicts.push({ mutation: m, serverRecord: serverRow });
+            continue;
+          }
+          // Row did not exist yet on server (e.g. first profile save); fall through to upsert
+        } else {
+          syncedRecords.push({ table: m.table, record: updated[0] });
+          await removeOutboxMutation(accountKey, m.mutationId);
+          synced += 1;
+          continue;
+        }
       }
 
       const conflictTarget =
         m.onConflict ||
         (m.table === 'user_profiles' ? 'user_id' : m.idempotencyKey ? 'user_id,idempotency_key' : 'id');
 
-      const { error } = await supabase.from(m.table).upsert(payload, { onConflict: conflictTarget });
+      const { data: upserted, error } = await supabase.from(m.table).upsert(payload, { onConflict: conflictTarget }).select();
       if (error) throw error;
+      if (upserted?.[0]) syncedRecords.push({ table: m.table, record: upserted[0] });
       await removeOutboxMutation(accountKey, m.mutationId);
       synced += 1;
     } catch (err) {
@@ -354,7 +461,30 @@ export async function flushOfflineOutbox(accountKey, userId) {
   }
 
   const remaining = await getOutboxMutations(accountKey);
-  return { synced, conflicts, pendingCount: remaining.length };
+  return { synced, conflicts, syncedRecords, pendingCount: remaining.length };
+}
+
+/**
+ * Subscribe to foreground Supabase Realtime updates so multi-device edits propagate while active.
+ */
+export function subscribeWorkspaceRealtime(userId, onRemoteChange) {
+  if (!supabase || !userId) return () => {};
+  let timer = null;
+  const trigger = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => onRemoteChange?.(), 500);
+  };
+  const channel = supabase
+    .channel(`kb-sync-${userId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'food_logs', filter: `user_id=eq.${userId}` }, trigger)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meal_plans', filter: `user_id=eq.${userId}` }, trigger)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles', filter: `user_id=eq.${userId}` }, trigger)
+    .subscribe();
+
+  return () => {
+    clearTimeout(timer);
+    supabase.removeChannel(channel);
+  };
 }
 
 /**

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w08_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_cream"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="7-DAY MEAL PLANNER ♡"
+            android:textColor="@color/kb_accent"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="● Plan  ✓ Eaten"
+            android:textColor="@color/kb_muted"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w08_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="Sign in to view your 7-day meal planner ♡"
+        android:textColor="@color/kb_cocoa"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <!-- Compact 7-day strip (visible in both medium & large, each day tappable!) -->
+    <LinearLayout
+        android:id="@+id/w08_days_strip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/w08_d0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d0_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d0_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d0_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/w08_d1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d1_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d1_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d1_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/w08_d2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d2_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d2_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d2_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/w08_d3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d3_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d3_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d3_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/w08_d4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d4_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d4_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d4_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/w08_d5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d5_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d5_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d5_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/w08_d6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_card_inner" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+            <TextView android:id="@+id/w08_d6_dow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_muted" android:textSize="10sp" />
+            <TextView android:id="@+id/w08_d6_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cocoa" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w08_d6_dots" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/kb_cherry" android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Large detail lines for upcoming planned meals -->
+    <LinearLayout
+        android:id="@+id/w08_large_details"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_card_inner"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/w08_detail_0"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/kb_cocoa"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/w08_detail_1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/kb_cocoa"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/w08_detail_2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/kb_cocoa"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/w08_detail_3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/kb_cocoa"
+            android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>

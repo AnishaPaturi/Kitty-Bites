@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env?.VITE_SUPABASE_URL || '';
@@ -16,6 +17,31 @@ export const supabase = isSupabaseConfigured
   : null;
 
 export const supabaseUrl = url;
+
+export function getAuthRedirectUrl() {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      return 'kittybites://auth-callback';
+    }
+  } catch {
+    // ignore in non-browser/test environments
+  }
+  return typeof window !== 'undefined' ? window.location.origin : '';
+}
+
+export async function completeAuthFromCallback({ code, accessToken, refreshToken }) {
+  if (!supabase) return { error: null };
+  if (code) {
+    return supabase.auth.exchangeCodeForSession(code);
+  }
+  if (accessToken && refreshToken) {
+    return supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken
+    });
+  }
+  return { error: null };
+}
 
 export function formatAuthError(err) {
   const msg = err?.message || String(err || 'Authentication error');

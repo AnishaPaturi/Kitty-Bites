@@ -243,6 +243,14 @@ export default function OnboardingAndPrefs({
             />
             Consent to send food descriptions / compressed photos to Cloud AI
           </label>
+          <label className="inline-check">
+            <input
+              type="checkbox"
+              checked={Boolean(wellness.hide_widget_nutrition)}
+              onChange={(e) => setWellness({ ...wellness, hide_widget_nutrition: e.target.checked })}
+            />
+            Hide nutrition numbers on home-screen widgets (privacy mode)
+          </label>
         </div>
 
         <div className="grid-3" style={{ marginTop: 8 }}>

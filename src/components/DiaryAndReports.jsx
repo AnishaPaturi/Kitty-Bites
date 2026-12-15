@@ -11,6 +11,7 @@ export default function DiaryAndReports({
   todayStr,
   onChangeDate,
   workspace,
+  requestedSubtab = null,
   onOpenLogModal,
   onDeleteLog,
   onSaveSavedMeal,
@@ -22,7 +23,10 @@ export default function DiaryAndReports({
   onSaveCustomFood,
   onDeleteCustomFood
 }) {
-  const [subtab, setSubtab] = useState('diary'); // diary | saved | recipes | custom | reports
+  const [subtab, setSubtab] = useState(requestedSubtab || 'diary'); // diary | saved | recipes | custom | reports
+  React.useEffect(() => {
+    if (requestedSubtab) setSubtab(requestedSubtab);
+  }, [requestedSubtab]);
   const [calYear, setCalYear] = useState(() => Number(date.slice(0, 4)));
   const [calMonth, setCalMonth] = useState(() => Number(date.slice(5, 7)) - 1);
   const [reportPeriod, setReportPeriod] = useState('weekly'); // daily | weekly | monthly | yearly

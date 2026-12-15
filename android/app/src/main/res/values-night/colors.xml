@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#E87598</color>
+    <color name="colorPrimaryDark">#2A1F23</color>
+    <color name="colorAccent">#F8C8DC</color>
+
+    <color name="kb_strawberry">#4A2E39</color>
+    <color name="kb_strawberry_soft">#3B262E</color>
+    <color name="kb_cream">#2A1F23</color>
+    <color name="kb_surface">#36282E</color>
+    <color name="kb_cherry">#F08CA9</color>
+    <color name="kb_accent">#F8C8DC</color>
+    <color name="kb_cocoa">#FFF2F6</color>
+    <color name="kb_muted">#D8B7C2</color>
+    <color name="kb_sage">#344734</color>
+    <color name="kb_sage_text">#D8E8D3</color>
+    <color name="kb_lavender">#3C314B</color>
+    <color name="kb_border">#5B414B</color>
+    <color name="kb_warn_bg">#4D3524</color>
+    <color name="kb_warn_text">#FDE4CF</color>
+</resources>

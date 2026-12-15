@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kitty Bites</string>
+    <string name="title_activity_main">Kitty Bites</string>
+    <string name="package_name">com.anishapaturi.kittybites</string>
+    <string name="custom_url_scheme">kittybites</string>
+
+    <string name="widget_w01_label">Kitty Bites · Daily Nutrition</string>
+    <string name="widget_w01_desc">Today\'s calories, protein, carbs, fat, fibre, and optional goal progress.</string>
+
+    <string name="widget_w02_label">Kitty Bites · Protein Tracker</string>
+    <string name="widget_w02_desc">Daily protein intake, progress ring, and remaining protein goal.</string>
+
+    <string name="widget_w03_label">Kitty Bites · Today\'s Meals</string>
+    <string name="widget_w03_desc">Breakfast, lunch, snack, and dinner checklist with planned vs logged state.</string>
+
+    <string name="widget_w04_label">Kitty Bites · Quick Food Log</string>
+    <string name="widget_w04_desc">One-tap shortcuts to log breakfast, lunch, snack, or dinner.</string>
+
+    <string name="widget_w05_label">Kitty Bites · Next Planned Meal</string>
+    <string name="widget_w05_desc">Your next upcoming planned meal with open and mark-as-eaten actions.</string>
+
+    <string name="widget_w06_label">Kitty Bites · 7-Day History</string>
+    <string name="widget_w06_desc">Seven-day protein and calorie history chart with averages.</string>
+
+    <string name="widget_w07_label">Kitty Bites · Kitty Companion</string>
+    <string name="widget_w07_desc">Gentle kawaii food journal companion messages from Kitty.</string>
+
+    <string name="widget_w08_label">Kitty Bites · Weekly Planner</string>
+    <string name="widget_w08_desc">Seven-day meal planning calendar with daily meal indicators.</string>
+</resources>

@@ -11,12 +11,26 @@ Personal pastel nutrition, meal planning, and wellness Progressive Web App built
 - **Kitty AI + Offline Kitty Intelligence**: Server-side Cloud AI via Supabase Edge Function (`supabase/functions/kitty-ai`) or Vercel serverless (`/api/kitty-ai`) with explicit consent, plus transparent rule-based Offline Kitty Intelligence when offline or unconfigured.
 - **Wellness Hub**: Water tracking, Exercise tracking (without subtracting exercise calories from food), Sleep tracking, Gentle Habits, optional Weight & BMI (with limitations note & toggle-off), Coaching request infrastructure (honest empty state until verified coaches connect), and Wearable/Health export import (Apple Health XML, Health Connect JSON, Samsung Health CSV) with duplicate detection.
 - **Offline-First & Conflict-Safe Sync**: Account-scoped IndexedDB caches, idempotent mutation outbox, optimistic concurrency version checks, and zero cross-account cache leakage.
+- **Native Android & iOS Apps + 8 Home-Screen Widgets**: Capacitor 7 native shells (`android/`, `ios/`) bundling `dist/` offline-first, paired with 8 native Android widgets and 8 native iOS WidgetKit widgets (`KittyBitesWidgets`).
 
 ## Local Development
 ```bash
 npm install
 npm test
 npm run dev
+```
+
+## Native Apps & 8 Home-Screen Widgets
+Kitty Bites preserves the Vercel web app & PWA while adding Capacitor Android and iOS builds with eight native home-screen widgets:
+- **W01** Daily Nutrition · **W02** Protein Tracker · **W03** Today's Meal Checklist · **W04** Quick Food Logging
+- **W05** Next Planned Meal · **W06** Weekly Nutrition History · **W07** Kitty Companion · **W08** Weekly Meal Planner
+
+See [docs/NATIVE_WIDGETS_BUILD_GUIDE.md](docs/NATIVE_WIDGETS_BUILD_GUIDE.md) for complete Capacitor, Android APK, iOS Xcode / App Group entitlements, signing, and widget installation instructions.
+
+```bash
+npm run cap:sync          # Build dist/ and sync Capacitor Android & iOS assets
+npm run android:test      # Run Android native unit tests
+npm run android:assemble  # Build installable Android debug APK
 ```
 
 ## Supabase Setup & Safe Migration

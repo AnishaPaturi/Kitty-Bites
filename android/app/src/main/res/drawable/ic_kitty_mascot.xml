@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <!-- Background rounded pastel card matching public/kitty.svg -->
+    <path
+        android:fillColor="#F8C8DC"
+        android:pathData="M45,0 L147,0 A45,45 0 0,1 192,45 L192,147 A45,45 0 0,1 147,192 L45,192 A45,45 0 0,1 0,147 L0,45 A45,45 0 0,1 45,0 Z" />
+    <!-- Cat head & ears -->
+    <path
+        android:fillColor="#FFFAF4"
+        android:strokeColor="#654B50"
+        android:strokeWidth="4"
+        android:pathData="M36,89 L36,39 Q38,25 52,36 L77,56 Q96,49 116,56 L144,36 Q158,25 158,45 L158,91 Q177,145 96,155 Q15,145 36,89 Z" />
+    <!-- Left eye -->
+    <path
+        android:fillColor="#654B50"
+        android:pathData="M65,104 A5,8 0 1,0 75,104 A5,8 0 1,0 65,104 Z" />
+    <!-- Right eye -->
+    <path
+        android:fillColor="#654B50"
+        android:pathData="M117,104 A5,8 0 1,0 127,104 A5,8 0 1,0 117,104 Z" />
+    <!-- Nose -->
+    <path
+        android:fillColor="#E5B35E"
+        android:pathData="M88,118 A8,5 0 1,0 104,118 A8,5 0 1,0 88,118 Z" />
+    <!-- Cherry pink bow -->
+    <path
+        android:fillColor="#E87598"
+        android:strokeColor="#B74E76"
+        android:strokeWidth="3"
+        android:pathData="M126,54 Q99,20 103,58 Q103,77 126,64 Q153,84 155,53 Q156,32 126,54 Z" />
+    <!-- Bow center knot -->
+    <path
+        android:fillColor="#F8C8DC"
+        android:pathData="M121,59 A7,7 0 1,0 135,59 A7,7 0 1,0 121,59 Z" />
+</vector>
